@@ -11,7 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { landscaperRow, insertRows } = require('../lib/forms');
+const { landscaperRow, insertRows, authHeaders } = require('../lib/forms');
 
 const ROOT = path.join(__dirname, '..');
 const CSV_PATH = path.join(ROOT, 'landscapers.csv');
@@ -43,7 +43,7 @@ function parseCsv(text) {
 
 async function existingEmails({ url, key }) {
   const res = await fetch(`${url.replace(/\/+$/, '')}/rest/v1/landscapers?select=email`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    headers: authHeaders(key),
   });
   if (!res.ok) throw new Error(`Could not read existing landscapers: ${res.status} ${await res.text()}`);
   return new Set((await res.json()).map(r => (r.email || '').toLowerCase()).filter(Boolean));
@@ -63,7 +63,7 @@ async function main() {
     .map(r => Object.fromEntries(KEEP.map(k => [k, r[k]])))
     .map(landscaperRow);
 
-  const seen = DRY_RUN || !url ? new Set() : await existingEmails({ url, key });
+  const seen = url && key ? await existingEmails({ url, key }) : new Set();
   const toInsert = records.filter(r => !r.email || !seen.has(r.email.toLowerCase()));
   const skipped = records.length - toInsert.length;
 
